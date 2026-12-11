@@ -1,0 +1,56 @@
+extends SceneTree
+func _initialize() -> void: call_deferred("run")
+func capture(name: String) -> void:
+	await process_frame
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("user://" + name)
+func run() -> void:
+	var game = load("res://scenes/main.tscn").instantiate()
+	game.save_path = "user://navigation_%d.json" % Time.get_ticks_usec()
+	root.add_child(game)
+	game.new_game()
+	assert(game.members.is_empty() and game.guild_panel != null)
+	assert(game.Saves.read(game.save_path).ok)
+	game.guild_register("テスト", "女性", "スカウト")
+	game.guild_add(0)
+	assert(game.members.size() == 1 and game.registered_members.is_empty())
+	game.guild_remove(0)
+	assert(game.members.is_empty() and game.registered_members.size() == 1)
+	game.guild_add(0)
+	game.guild_panel.closed.emit()
+	assert(game.town_panel != null and not game.title.visible)
+	await capture("navigation-town.png")
+	game.town_service("dungeon")
+	assert(game.selection_panel != null and not game.title.visible)
+	await capture("navigation-selection.png")
+	game.selection_panel.get_child(0).pressed.emit()
+	assert(game.exploring and game.on_expedition)
+	var pos = game.tile
+	game.show_title()
+	game.continue_game()
+	assert(game.exploring and game.tile == pos)
+	game.return_to_surface()
+	assert(game.town_panel != null and not game.on_expedition)
+	game.town_service("shop")
+	game.gold = 100
+	var herbs = game.bag.herb
+	game.shop_transaction("herb", false)
+	assert(game.bag.herb == herbs)
+	game.shop_transaction("herb", true)
+	assert(game.shop_stock.herb == 1)
+	game.shop_transaction("herb", false)
+	assert(game.shop_stock.herb == 0 and game.bag.herb == herbs)
+	game.bag.unknown = 1
+	game.shop_transaction("identify", false)
+	assert(game.bag.unknown == 0 and game.bag.herb == herbs + 1)
+	await capture("navigation-shop.png")
+	assert(game.load_saved_game() and game.resume_place == "shop")
+	game.close_shop()
+	game.town_panel.closed.emit()
+	assert(game.title.visible)
+	await capture("navigation-title.png")
+	game.continue_game()
+	assert(game.town_panel != null)
+	print("PASS: empty-party new game, registration/add/remove, town/dungeon navigation, resume, sold-only stock, identification and persistence")
+	quit()
