@@ -1,3 +1,4 @@
 .godot/
 builds/
 *.tmp
+/data/generated_images/
